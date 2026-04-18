@@ -5,10 +5,20 @@
 Three files in `custom_components/bosch/sensor/` were modified from the upstream v0.28.2 release:
 
 ### `sensor/energy.py`
-Gas usage is converted from kWh to m³ by dividing by 11.5 (calorific value of natural gas) in `append_statistics`:
+Gas usage is converted from kWh to m³ by dividing by 11.5 in `append_statistics`:
 ```python
 _value = round(round(stat[self._attr_read_key] / 24, 2) / 11.5, 2)
 ```
+
+The divisor 11.5 was validated against actual gas meter readings:
+
+| Period | HA gas dashboard | Actual meter | Difference |
+|--------|-----------------|--------------|------------|
+| 2025-01-27 → 2025-12-27 | 1010.4 m³ | 1005 m³ | +0.54% |
+
+Note: the Bosch app displays kWh/m³ figures that differ significantly from what the API provides to HA — do not use the Bosch app's own totals to derive this factor. Use actual gas meter readings compared against the HA gas dashboard instead. To re-validate or adjust the factor in the future:
+
+> ideal divisor = 11.5 × (HA m³ for period) / (actual meter m³ for same period)
 
 ### `sensor/statistic_helper.py`
 Two fixes for HA 2026+ compatibility:
