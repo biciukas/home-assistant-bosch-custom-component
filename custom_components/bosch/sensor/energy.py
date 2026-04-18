@@ -215,7 +215,8 @@ class EnergySensor(StatisticHelper):
             _date = start_of_day.replace(
                 year=day_dt.year, month=day_dt.month, day=day_dt.day
             )
-            _value = round(stat[self._attr_read_key] / 24, 2)
+            """Converting gas usage from kWh to m3"""
+            _value = round(round(stat[self._attr_read_key] / 24, 2) / 11.5, 2)
             sum, statistics = self._generate_easycontrol_statistics(
                 start=_date,
                 end=_date + timedelta(days=1),

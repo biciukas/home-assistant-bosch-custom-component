@@ -9,6 +9,12 @@ from homeassistant.components.recorder.models import (
     StatisticMetaData,
     datetime_to_timestamp_or_none,
 )
+try:
+    from homeassistant.components.recorder.models import StatisticMeanType
+    _MEAN_TYPE_NONE = StatisticMeanType.NONE
+except ImportError:
+    _MEAN_TYPE_NONE = None
+_HAS_UNIT_CLASS = "unit_class" in getattr(StatisticMetaData, "__annotations__", {})
 from sqlalchemy.exc import IntegrityError
 from homeassistant.util import dt as dt_util
 
@@ -71,14 +77,20 @@ class StatisticHelper(BoschBaseSensor):
     @property
     def statistic_metadata(self) -> StatisticMetaData:
         """Statistic Metadata recorder model class."""
-        return StatisticMetaData(
-            has_mean=False,
-            has_sum=True,
-            name=f"Stats {self._name}",
-            source=self._domain_name.lower(),
-            statistic_id=self.statistic_id,
-            unit_of_measurement=self._unit_of_measurement,
-        )
+        kwargs = {
+            "has_sum": True,
+            "name": f"Stats {self._name}",
+            "source": self._domain_name.lower(),
+            "statistic_id": self.statistic_id,
+            "unit_of_measurement": self._unit_of_measurement,
+        }
+        if _MEAN_TYPE_NONE is not None:
+            kwargs["mean_type"] = _MEAN_TYPE_NONE
+        else:
+            kwargs["has_mean"] = False
+        if _HAS_UNIT_CLASS:
+            kwargs["unit_class"] = None
+        return StatisticMetaData(**kwargs)
 
     async def get_last_stat(self) -> dict[str, list[StatisticsRow]]:
         return await get_instance(self.hass).async_add_executor_job(
@@ -116,6 +128,9 @@ class StatisticHelper(BoschBaseSensor):
     def get_last_stats_before_date(
         self, last_stats: dict[str, list[StatisticsRow]], day: datetime
     ):
+        if self.statistic_id not in last_stats or not last_stats[self.statistic_id]:
+            _LOGGER.debug("No stats in db for %s", self.statistic_id)
+            return {}
         day_stamp = datetime_to_timestamp_or_none(day)
         closest_stat = None
         for stat in last_stats[self.statistic_id]:
